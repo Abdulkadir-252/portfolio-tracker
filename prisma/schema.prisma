@@ -1,0 +1,37 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  createdAt    DateTime @default(now())
+  trades       Trade[]
+}
+
+enum TradeSide {
+  BUY
+  SELL
+}
+
+model Trade {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  symbol     String
+  side       TradeSide
+  quantity   Decimal   @db.Decimal(20, 8)
+  price      Decimal   @db.Decimal(20, 8)
+  fee        Decimal   @default(0) @db.Decimal(20, 8)
+  executedAt DateTime  @default(now())
+  createdAt  DateTime  @default(now())
+
+  @@index([userId, executedAt])
+}
