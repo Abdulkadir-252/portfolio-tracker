@@ -4,7 +4,7 @@ A full-stack investment portfolio tracker for stocks and crypto. Users sign up, 
 
 Built with **Next.js 15 (App Router), TypeScript, Prisma, PostgreSQL, Tailwind CSS**, with Server-Sent Events for live prices, JWT cookie auth, unit + end-to-end tests, Docker and GitHub Actions CI.
 
-![CI](https://github.com/YOUR-USERNAME/portfolio-tracker/actions/workflows/ci.yml/badge.svg)
+![CI](https://github.com/Abdulkadir-252/portfolio-tracker/actions/workflows/ci.yml/badge.svg)
 
 ## Features
 
