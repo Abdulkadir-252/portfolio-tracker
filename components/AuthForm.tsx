@@ -12,10 +12,16 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    await send(mode, Object.fromEntries(new FormData(e.currentTarget)));
+  }
+
+  // The shared demo account (created by prisma/seed.ts on every start), so visitors can try it in one click.
+  const tryDemo = () => send("login", { email: "demo@example.com", password: "demo-password" });
+
+  async function send(action: "login" | "register", body: Record<string, FormDataEntryValue>) {
     setBusy(true);
     setError(null);
-    const body = Object.fromEntries(new FormData(e.currentTarget));
-    const res = await fetch(`/api/auth/${mode}`, {
+    const res = await fetch(`/api/auth/${action}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
@@ -61,6 +67,11 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
         <button className="btn w-full" disabled={busy}>
           {busy ? "Please wait…" : isRegister ? "Create account" : "Sign in"}
         </button>
+        {!isRegister && (
+          <button type="button" className="w-full rounded-lg border border-slate-600 px-4 py-2 text-sm hover:bg-slate-800" disabled={busy} onClick={tryDemo}>
+            Try the demo account
+          </button>
+        )}
         <p className="text-center text-sm text-slate-400">
           {isRegister ? (
             <>Already have an account? <Link className="text-emerald-400" href="/login">Sign in</Link></>

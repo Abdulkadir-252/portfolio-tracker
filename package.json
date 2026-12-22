@@ -7,10 +7,11 @@
     "dev": "next dev",
     "build": "prisma generate && next build",
     "start": "next start",
-    "test": "node --test \"lib/**/*.test.ts\"",
+    "test": "node --test \"lib/**/*.test.ts\" \"scripts/*.test.mjs\"",
     "typecheck": "tsc --noEmit",
     "db:push": "prisma db push",
-    "db:seed": "node prisma/seed.ts"
+    "db:seed": "node prisma/seed.ts",
+    "start:prod": "node scripts/start.mjs"
   },
   "dependencies": {
     "@prisma/client": "^6.0.0",
