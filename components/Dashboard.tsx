@@ -1,10 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 
 import { AllocationDonut, ValueLine } from "@/components/Charts.tsx";
 import { ASSETS, getAsset } from "@/lib/assets.ts";
+import { filterTrades, tradesCsv } from "@/lib/export.ts";
 import type { Prices } from "@/lib/market.ts";
 import { computeHoldings, valuePortfolio } from "@/lib/portfolio.ts";
 import type { TradeDTO } from "@/lib/trades.ts";
@@ -14,6 +15,8 @@ const MAX_POINTS = 90;
 const usd = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: "USD" });
 const signed = (n: number) => `${n >= 0 ? "+" : ""}${usd(n)}`;
 const pct = (n: number) => `${n >= 0 ? "+" : ""}${n.toFixed(2)}%`;
+const nameOf = (symbol: string) => getAsset(symbol)?.name ?? symbol;
+const localNow = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 const tone = (n: number) => (n >= 0 ? "gain" : "loss");
 
 interface Props {
@@ -29,6 +32,12 @@ export default function Dashboard({ userName, initialTrades, initialPrices }: Pr
   const [connected, setConnected] = useState(false);
   const [history, setHistory] = useState<{ t: number; value: number }[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [side, setSide] = useState<"" | "BUY" | "SELL">("");
+  // Dates depend on the visitor's time zone, which the server does not know, so they appear after loading.
+  const [now, setNow] = useState("");
+  useEffect(() => setNow(localNow()), []);
+  const shown = useMemo(() => filterTrades(trades, search, side, nameOf), [trades, search, side]);
 
   // Live prices (Server-Sent Events). EventSource reconnects by itself if the connection drops.
   useEffect(() => {
@@ -54,6 +63,8 @@ export default function Dashboard({ userName, initialTrades, initialPrices }: Pr
     const form = e.currentTarget;
     setFormError(null);
     const body = Object.fromEntries(new FormData(form));
+    // The form holds local time without a zone; send the exact moment.
+    body.executedAt = new Date(String(body.executedAt)).toISOString();
     const res = await fetch("/api/trades", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -63,9 +74,18 @@ export default function Dashboard({ userName, initialTrades, initialPrices }: Pr
     if (!res.ok) return setFormError(data.error ?? "Could not save the trade");
     setTrades((t) => [data as TradeDTO, ...t]);
     form.reset();
+    setNow(localNow());
+  }
+
+  function downloadTrades() {
+    const url = URL.createObjectURL(new Blob(["\uFEFF", tradesCsv(shown, nameOf)], { type: "text/csv;charset=utf-8" }));
+    const a = Object.assign(document.createElement("a"), { href: url, download: "trades.csv" });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   async function deleteTrade(id: string) {
+    if (!confirm("Delete this trade?")) return;
     const res = await fetch(`/api/trades/${id}`, { method: "DELETE" });
     if (res.ok) setTrades((t) => t.filter((x) => x.id !== id));
     else alert((await res.json()).error);
@@ -78,13 +98,13 @@ export default function Dashboard({ userName, initialTrades, initialPrices }: Pr
   }
 
   return (
-    <main className="mx-auto max-w-6xl space-y-6 p-6">
+    <main className="mx-auto max-w-6xl space-y-6 p-4 sm:p-6">
       <header className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-semibold">📈 Portfolio Tracker</h1>
+          <h1 className="flex items-center gap-2 text-2xl font-semibold"><img src="/icon.svg" alt="" width={28} height={28} /> Portfolio Tracker</h1>
           <p className="text-sm text-slate-400">
-            Hi {userName} ·{" "}
-            <span className={connected ? "gain" : "text-amber-400"}>{connected ? "● live prices" : "○ connecting…"}</span>
+            Hi {userName},{" "}
+            <span className={connected ? "gain" : "text-amber-400"}>{connected ? "prices are live" : "connecting to prices…"}</span>
           </p>
         </div>
         <button onClick={logout} className="text-sm text-slate-400 hover:text-white">Sign out</button>
@@ -113,9 +133,9 @@ export default function Dashboard({ userName, initialTrades, initialPrices }: Pr
         </div>
       </section>
 
-      <section className="card overflow-x-auto">
+      <section className="card overflow-x-auto" tabIndex={0} aria-label="Holdings">
         <h2 className="mb-3 font-semibold">Holdings</h2>
-        <table className="w-full text-sm">
+        <table className="w-full min-w-[38rem] text-sm">
           <thead className="text-left text-slate-400">
             <tr>
               <th className="py-2">Asset</th>
@@ -133,7 +153,7 @@ export default function Dashboard({ userName, initialTrades, initialPrices }: Pr
                 <tr key={h.symbol} className="border-t border-slate-800">
                   <td className="py-2">
                     <span className="font-medium">{h.symbol}</span>{" "}
-                    <span className="text-slate-500">{getAsset(h.symbol)?.name}</span>
+                    <span className="text-slate-400">{nameOf(h.symbol)}</span>
                   </td>
                   <td className="text-right">{h.quantity}</td>
                   <td className="text-right">{usd(h.averageCost)}</td>
@@ -160,33 +180,44 @@ export default function Dashboard({ userName, initialTrades, initialPrices }: Pr
         <form onSubmit={addTrade} className="card space-y-3">
           <h2 className="font-semibold">Add trade</h2>
           <div className="grid grid-cols-2 gap-3">
-            <select name="symbol" className="input" required>
+            <Field label="Asset"><select name="symbol" className="input" required>
               {ASSETS.map((a) => (
-                <option key={a.symbol} value={a.symbol}>{a.symbol} · {a.name}</option>
+                <option key={a.symbol} value={a.symbol}>{a.name} ({a.symbol})</option>
               ))}
-            </select>
-            <select name="side" className="input">
+            </select></Field>
+            <Field label="Type"><select name="side" className="input">
               <option value="BUY">Buy</option>
               <option value="SELL">Sell</option>
-            </select>
-            <input name="quantity" type="number" step="any" min="0" placeholder="Quantity" className="input" required />
-            <input name="price" type="number" step="any" min="0" placeholder="Price (USD)" className="input" required />
-            <input name="fee" type="number" step="any" min="0" placeholder="Fee (optional)" className="input" />
-            <input
+            </select></Field>
+            <Field label="Quantity"><input name="quantity" type="number" step="any" min="0" className="input" required /></Field>
+            <Field label="Price (USD)"><input name="price" type="number" step="any" min="0" className="input" required /></Field>
+            <Field label="Fee (optional)"><input name="fee" type="number" step="any" min="0" className="input" /></Field>
+            <div className="col-span-2"><Field label="Date and time"><input
+              key={now}
               name="executedAt"
               type="datetime-local"
               className="input"
               required
-              defaultValue={new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16)}
-            />
+              defaultValue={now}
+            /></Field></div>
           </div>
-          {formError && <p className="text-sm text-rose-400">{formError}</p>}
+          {formError && <p role="alert" className="text-sm text-rose-400">{formError}</p>}
           <button className="btn w-full">Save trade</button>
         </form>
 
-        <div className="card overflow-x-auto lg:col-span-2">
-          <h2 className="mb-3 font-semibold">Trade history</h2>
-          <table className="w-full text-sm">
+        <div className="card min-w-0 lg:col-span-2">
+          <div className="mb-3 flex flex-wrap items-center gap-3">
+            <h2 className="mr-auto font-semibold">Trade history</h2>
+            <input type="search" aria-label="Search trades" placeholder="Search asset" value={search} onChange={(e) => setSearch(e.target.value)} className="input !w-36" />
+            <select aria-label="Trade type" value={side} onChange={(e) => setSide(e.target.value as typeof side)} className="input !w-auto">
+              <option value="">Buys and sells</option>
+              <option value="BUY">Buys</option>
+              <option value="SELL">Sells</option>
+            </select>
+            <button type="button" onClick={downloadTrades} disabled={shown.length === 0} className="rounded-lg border border-slate-600 px-3 py-2 text-sm hover:bg-slate-800 disabled:opacity-50">Download CSV</button>
+          </div>
+          <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-label="Trade history">
+          <table className="w-full min-w-[34rem] text-sm">
             <thead className="text-left text-slate-400">
               <tr>
                 <th className="py-2">Date</th>
@@ -195,31 +226,39 @@ export default function Dashboard({ userName, initialTrades, initialPrices }: Pr
                 <th className="text-right">Qty</th>
                 <th className="text-right">Price</th>
                 <th className="text-right">Fee</th>
-                <th />
+                <th><span className="sr-only">Actions</span></th>
               </tr>
             </thead>
             <tbody>
-              {trades.map((t) => (
+              {shown.map((t) => (
                 <tr key={t.id} className="border-t border-slate-800">
-                  <td className="py-2">{new Date(t.executedAt).toLocaleDateString()}</td>
-                  <td className={t.side === "BUY" ? "gain" : "loss"}>{t.side}</td>
+                  <td className="py-2">{now && new Date(t.executedAt).toLocaleDateString()}</td>
+                  <td className={t.side === "BUY" ? "gain" : "loss"}>{t.side === "BUY" ? "Buy" : "Sell"}</td>
                   <td>{t.symbol}</td>
                   <td className="text-right">{t.quantity}</td>
                   <td className="text-right">{usd(t.price)}</td>
                   <td className="text-right">{usd(t.fee)}</td>
                   <td className="text-right">
-                    <button onClick={() => deleteTrade(t.id)} className="text-slate-500 hover:text-rose-400" aria-label="Delete trade">✕</button>
+                    <button onClick={() => deleteTrade(t.id)} className="px-2 py-1 text-slate-400 hover:text-rose-400" aria-label={`Delete ${t.symbol} trade`}>✕</button>
                   </td>
                 </tr>
               ))}
+              {shown.length === 0 && (
+                <tr><td colSpan={7} className="py-4 text-center text-slate-400">{trades.length ? "No trades match." : "No trades yet."}</td></tr>
+              )}
             </tbody>
           </table>
+          </div>
         </div>
       </section>
 
-      <p className="text-center text-xs text-slate-500">Prices come from a simulated market feed for demonstration. Not investment advice.</p>
+      <p className="text-center text-sm text-slate-400">Prices come from a simulated market feed for demonstration. Not investment advice.</p>
     </main>
   );
+}
+
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return <label className="block space-y-1 text-sm"><span className="text-slate-400">{label}</span>{children}</label>;
 }
 
 function Stat({ label, value, sub, className = "" }: { label: string; value: string; sub?: string; className?: string }) {

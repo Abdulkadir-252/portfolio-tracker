@@ -74,7 +74,7 @@ export function ValueLine({ points }: { points: { t: number; value: number }[] }
         <path d={`${path} L${w},${h} L0,${h} Z`} fill={color} opacity="0.12" />
         <path d={path} fill="none" stroke={color} strokeWidth="2" vectorEffect="non-scaling-stroke" />
       </svg>
-      <div className="mt-1 flex justify-between text-xs text-slate-500">
+      <div className="mt-1 flex justify-between text-xs text-slate-400">
         <span>low {usd(min)}</span>
         <span>high {usd(max)}</span>
       </div>

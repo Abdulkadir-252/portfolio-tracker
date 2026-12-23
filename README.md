@@ -2,6 +2,8 @@
 
 A full-stack investment portfolio tracker for stocks and crypto. Users sign up, record their buy and sell trades, and see their portfolio value, profit and loss, and allocation update live as prices move.
 
+**Live demo:** https://portfolio-tracker-08nn.onrender.com (choose "Try the demo account"; free hosting, so the first visit after a quiet spell takes about a minute)
+
 Built with **Next.js 15 (App Router), TypeScript, Prisma, PostgreSQL, Tailwind CSS**, with Server-Sent Events for live prices, JWT cookie auth, unit + end-to-end tests, Docker and GitHub Actions CI.
 
 ![CI](https://github.com/Abdulkadir-252/portfolio-tracker/actions/workflows/ci.yml/badge.svg)
@@ -9,7 +11,7 @@ Built with **Next.js 15 (App Router), TypeScript, Prisma, PostgreSQL, Tailwind C
 ## Features
 
 - **Accounts:** sign up / sign in, passwords hashed with bcrypt, sessions in an httpOnly JWT cookie
-- **Trades:** record buys and sells with fees and dates; delete trades
+- **Trades:** record buys and sells with fees and dates; search, filter and delete them, or download them as CSV
 - **Live prices:** the server streams prices every 2 seconds over Server-Sent Events; the table flashes green/red on each move
 - **P&L:** average-cost basis, unrealized and realized profit and loss, per holding and in total
 - **Charts:** allocation donut and live portfolio value line (plain SVG, no chart library)

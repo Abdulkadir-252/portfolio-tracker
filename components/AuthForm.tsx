@@ -39,7 +39,7 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
     <main className="flex min-h-screen items-center justify-center p-6">
       <form onSubmit={onSubmit} className="card w-full max-w-sm space-y-4">
         <div>
-          <h1 className="text-xl font-semibold">📈 Portfolio Tracker</h1>
+          <h1 className="flex items-center gap-2 text-xl font-semibold"><img src="/icon.svg" alt="" width={26} height={26} /> Portfolio Tracker</h1>
           <p className="text-sm text-slate-400">{isRegister ? "Create your account" : "Sign in to your portfolio"}</p>
         </div>
         {isRegister && (
@@ -63,7 +63,7 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
             autoComplete={isRegister ? "new-password" : "current-password"}
           />
         </label>
-        {error && <p className="text-sm text-rose-400">{error}</p>}
+        {error && <p role="alert" className="text-sm text-rose-400">{error}</p>}
         <button className="btn w-full" disabled={busy}>
           {busy ? "Please wait…" : isRegister ? "Create account" : "Sign in"}
         </button>
